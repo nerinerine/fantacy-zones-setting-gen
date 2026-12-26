@@ -12,15 +12,15 @@
     "@types/file-saver": "^2.0.7",
     "file-saver": "^2.0.5",
     "naive-ui": "^2.45.3",
-    "vite-plugin-singlefile": "^2.3.3",
-    "vue": "^3.5.41"
+    "vite-plugin-singlefile": "^2.3.4",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@types/node": "^24.13.3",
-    "@vitejs/plugin-vue": "^6.0.8",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/tsconfig": "^0.9.1",
-    "typescript": "~6.0.2",
-    "vite": "^8.2.2",
-    "vue-tsc": "^3.3.11"
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.4"
   }
 }

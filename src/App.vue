@@ -4,35 +4,39 @@ import { NConfigProvider, darkTheme } from 'naive-ui'
 import { NInputNumber, NFlex, NButton } from "naive-ui"
 
 import exporter from "./components/exporter";
+import {
+  PRECISION,
+  STEP,
+  TOTAL_UNITS,
+  allocateUnits,
+  clampUnits,
+  remainingUnits,
+  toFraction,
+} from "./zones";
 
 const PREVIEW_SIZE = 60;
 
 const row = ref(1); // 行数
 const col = ref(1); // 列数
 
-const heightList: Ref<number[]> = ref([1]);//行高
-const widthList: Ref<number[]> = ref([1]);//列宽
+const rowUnits: Ref<number[]> = ref(allocateUnits(1)); // 行高
+const colUnits: Ref<number[]> = ref(allocateUnits(1)); // 列宽
 
-const border: Ref<number> = ref(0.03);
-
-watch(row, (nRow) => {
-  heightList.value = [];
-  const defaultGap = 1 / nRow;
-  for (let i = 0; i < nRow; ++i) {
-    heightList.value.push(defaultGap);
-  }
+watch(row, (nRow: number) => {
+  rowUnits.value = allocateUnits(nRow);
 });
-watch(col, (nCol) => {
-  widthList.value = [];
-  const defaultGap = 1 / nCol;
-  for (let i = 0; i < nCol; ++i) {
-    widthList.value.push(defaultGap);
-  }
+watch(col, (nCol: number) => {
+  colUnits.value = allocateUnits(nCol);
 });
 
-function calcMaxSize(gaps: Array<number>, index: number) {
-  const used = gaps.reduce((acc, curr) => acc + curr, 0) - gaps[index];
-  return 1 - used;
+function setRowUnits(index: number, value: number | null) {
+  if (value === null) return;
+  rowUnits.value[index] = clampUnits(rowUnits.value, index, value);
+}
+
+function setColUnits(index: number, value: number | null) {
+  if (value === null) return;
+  colUnits.value[index] = clampUnits(colUnits.value, index, value);
 }
 
 </script>
@@ -46,32 +50,29 @@ function calcMaxSize(gaps: Array<number>, index: number) {
 
       <n-flex align="center" justify="space-between" class="ipt">
         <span>行：</span>
-        <n-input-number min="1" v-model:value="row" />
+        <n-input-number :min="1" :max="TOTAL_UNITS" :precision="0" v-model:value="row" />
       </n-flex>
 
       <n-flex align="center" justify="space-between" class="ipt">
         <span>列：</span>
-        <n-input-number min="1" v-model:value="col" />
-      </n-flex>
-
-      <n-flex align="center" justify="space-between" class="ipt">
-        <span>边框：</span>
-        <n-input-number max="0.5" v-model:value="border" />
+        <n-input-number :min="1" :max="TOTAL_UNITS" :precision="0" v-model:value="col" />
       </n-flex>
 
     </div>
 
     <div class="preview">
-      <n-flex v-for="h, hIndex in heightList" :size="[0, 0]" align="stretch">
-        <n-flex v-for="w, wIndex in widthList" align="stretch" :size="[0, 0]"
-          :style="{ height: h * PREVIEW_SIZE + 'vh' }" vertical>
-          <div class="zone" :style="{ width: w * PREVIEW_SIZE + 'vw' }">
+      <n-flex v-for="h, hIndex in rowUnits" :size="[0, 0]" align="stretch">
+        <n-flex v-for="w, wIndex in colUnits" align="stretch" :size="[0, 0]"
+          :style="{ height: toFraction(h) * PREVIEW_SIZE + 'vh' }" vertical>
+          <div class="zone" :style="{ width: toFraction(w) * PREVIEW_SIZE + 'vw' }">
 
             <div>{{ hIndex }},{{ wIndex }}</div>
-            <n-input-number min="0" :max="calcMaxSize(widthList, wIndex)" :step="0.01"
-              v-model:value="widthList[wIndex]" />
-            <n-input-number min="0" :max="calcMaxSize(heightList, hIndex)" :step="0.01"
-              v-model:value="heightList[hIndex]" />
+            <n-input-number :min="0" :max="toFraction(remainingUnits(colUnits, wIndex))"
+              :step="STEP" :precision="PRECISION" :value="toFraction(w)"
+              @update:value="setColUnits(wIndex, $event)" />
+            <n-input-number :min="0" :max="toFraction(remainingUnits(rowUnits, hIndex))"
+              :step="STEP" :precision="PRECISION" :value="toFraction(h)"
+              @update:value="setRowUnits(hIndex, $event)" />
 
           </div>
         </n-flex>
@@ -79,7 +80,7 @@ function calcMaxSize(gaps: Array<number>, index: number) {
     </div>
 
     <div style=" text-align: center;">
-      <n-button strong secondary @click="() => exporter(heightList, widthList, border)"> 导出 </n-button>
+      <n-button strong secondary @click="() => exporter(rowUnits, colUnits)"> 导出 </n-button>
     </div>
 
   </n-config-provider>
@@ -104,9 +105,7 @@ function calcMaxSize(gaps: Array<number>, index: number) {
 
 .zone {
   box-sizing: border-box;
-  border-width: v-bind(PREVIEW_SIZE * border + "vh") v-bind(PREVIEW_SIZE * border + "vw");
-  border-color: #002f58;
-  border-style: solid;
+  border: 1px solid #3b5f7d;
   height: 100%;
   color: #ccc;
   text-align: center;

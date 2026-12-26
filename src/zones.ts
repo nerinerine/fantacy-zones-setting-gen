@@ -1,6 +1,8 @@
 export const TOTAL_UNITS = 10000;
 export const STEP = 0.05;
 export const PRECISION = 4;
+export const STEP_UNITS = Math.round(STEP * TOTAL_UNITS);
+export const MIN_CELL_UNITS = 1;
 
 interface Rect {
     x: number;
@@ -22,52 +24,73 @@ export function allocateUnits(count: number): number[] {
     );
 }
 
+export function evenEdges(count: number): number[] {
+    const edges = [0];
+    let position = 0;
+    for (const units of allocateUnits(count)) {
+        position += units;
+        edges.push(position);
+    }
+    return edges;
+}
+
 export function toFraction(units: number): number {
     return units / TOTAL_UNITS;
 }
 
-export function remainingUnits(units: readonly number[], index: number): number {
-    const used = units.reduce(
-        (sum, value, current) => current === index ? sum : sum + value,
-        0,
-    );
-    return TOTAL_UNITS - used;
+export function clampEdgeUnits(
+    edges: readonly number[],
+    index: number,
+    requestedUnits: number,
+): number {
+    const min = edges[index - 1] + MIN_CELL_UNITS;
+    const max = edges[index + 1] - MIN_CELL_UNITS;
+    return Math.min(Math.max(requestedUnits, min), max);
 }
 
-export function clampUnits(
-    units: readonly number[],
+export function edgeFromValue(
+    edges: readonly number[],
     index: number,
     value: number,
 ): number {
     if (!Number.isFinite(value)) {
-        return units[index];
+        return edges[index];
     }
     const requested = Math.round(value * TOTAL_UNITS);
-    return Math.min(Math.max(requested, 0), remainingUnits(units, index));
+    return clampEdgeUnits(edges, index, requested);
+}
+
+export function dragEdgeUnits(
+    edges: readonly number[],
+    index: number,
+    startUnits: number,
+    pointerDeltaUnits: number,
+): number {
+    const stepCount = Math.round(Math.abs(pointerDeltaUnits) / STEP_UNITS);
+    const steps = pointerDeltaUnits < 0 ? -stepCount : stepCount;
+    return clampEdgeUnits(edges, index, startUnits + steps * STEP_UNITS);
 }
 
 export function buildZones(
-    rowUnits: readonly number[],
-    colUnits: readonly number[],
+    rowEdges: readonly number[],
+    colEdges: readonly number[],
 ): Zone[] {
     const zones: Zone[] = [];
-    let y = 0;
 
-    rowUnits.forEach((h) => {
-        let x = 0;
-        colUnits.forEach((w) => {
+    for (let row = 0; row < rowEdges.length - 1; ++row) {
+        for (let col = 0; col < colEdges.length - 1; ++col) {
+            const x = colEdges[col];
+            const y = rowEdges[row];
             zones.push({
                 hitRect: {
                     x: toFraction(x),
                     y: toFraction(y),
-                    w: toFraction(w),
-                    h: toFraction(h),
+                    w: toFraction(colEdges[col + 1] - x),
+                    h: toFraction(rowEdges[row + 1] - y),
                 },
             });
-            x += w;
-        });
-        y += h;
-    });
+        }
+    }
 
     return zones;
 }
